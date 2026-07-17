@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Untuk Baby</title>
+    <style>
+        /* Desain Umum */
+        body {
+            margin: 0; padding: 0;
+            background-color: #ffb6c1; /* Pink pastel */
+            font-family: 'Arial', sans-serif;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; text-align: center; overflow: hidden;
+        }
+        
+        /* Kotak Halaman */
+        .screen {
+            display: none; /* Semua disembunyikan awalnya */
+            background: white; padding: 25px 20px;
+            border-radius: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            width: 90%; max-width: 400px; box-sizing: border-box;
+        }
+        #screen0 { display: block; } /* Halaman pertama muncul */
+        
+        h1, h2 { color: #ff1493; margin-top: 0; }
+        p { color: #555; }
+        
+        /* Tombol */
+        button {
+            padding: 12px 20px; font-size: 16px; border: none;
+            border-radius: 8px; cursor: pointer; color: white;
+            font-weight: bold; margin: 5px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .btn-iya { background-color: #32cd32; }
+        .btn-ndak { background-color: #ff4500; position: absolute; }
+        .btn-container { position: relative; height: 60px; margin-top: 20px; }
+
+        /* Game 1: Canvas Kelinci */
+        canvas {
+            background: #e0f7fa; border-radius: 10px;
+            display: block; margin: 15px auto;
+            border: 2px solid #b2ebf2;
+        }
+
+        /* Game 2: Tic Tac Toe */
+        .board {
+            display: grid; grid-template-columns: repeat(3, 1fr);
+            gap: 8px; margin: 20px auto; max-width: 250px;
+        }
+        .cell {
+            background: #ffe4e1; height: 75px;
+            border-radius: 10px; display: flex;
+            justify-content: center; align-items: center;
+            font-size: 40px; font-weight: bold; color: #ff1493;
+            cursor: pointer; box-shadow: inset 0 0 5px rgba(0,0,0,0.05);
+        }
+        #ttt-msg { font-weight: bold; color: #ff4500; height: 20px; }
+    </style>
+</head>
+<body>
+
+    <!-- Musik -->
+    <audio id="musik" loop>
+        <source src="https://files.catbox.moe/tws55r.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- HALAMAN 0: Pertanyaan Awal -->
+    <div class="screen" id="screen0">
+        <h1>❤ ❤ ❤</h1>
+        <h2>bebee masih sayang aku kan </h2>
+        <div class="btn-container">
+            <!-- Pindah ke halaman 1 jika Iya -->
+            <button class="btn-iya" onclick="nextScreen(1)">Iyaa bebee, aku masih sayang kamu kok </button>
+            <button class="btn-ndak" id="btn-ndak" onclick="kabur()" onmouseover="kabur()">gak!</button>
+        </div>
+    </div>
+
+    <!-- HALAMAN 1: Game Tangkap Wortel -->
+    <div class="screen" id="screen1">
+        <h2>LEVEL 1</h2>
+        <p>Tangkap 10 wortel untuk kelinci!</p>
+        <h3 style="margin:0; color:#ff8c00;">Wortel: <span id="score1">0</span>/10</h3>
+        <canvas id="game1" width="300" height="350"></canvas>
+        <p style="font-size: 12px;">Geser kelinci dengan jari/mouse</p>
+    </div>
+
+    <!-- HALAMAN 2: Tic Tac Toe -->
+    <div class="screen" id="screen2">
+        <h2>LEVEL 2</h2>
+        <p>Tic Tac Toe: Kalahkan komputer!</p>
+        <div class="board" id="tictactoe"></div>
+        <p id="ttt-msg"></p>
+    </div>
+
+    <!-- HALAMAN 3: Pesan Akhir -->
+    <div class="screen" id="screen3">
+        <h1 style="font-size: 50px;">❤</h1>
+        <h2>MAKASIH BEBEE,</h2>
+        <p>ADIT SAYANG BEBEE JUGA<br>SELAMANYA!</p>
+    </div>
+
+    <script>
+        // -----------------------------------------
+        // KONTROL MUSIK DAN HALAMAN
+        // -----------------------------------------
+        document.body.addEventListener('click', () => {
+            const m = document.getElementById('musik');
+            if (m.paused) m.play().catch(e => console.log("Auto-play ditahan browser"));
+        }, { once: true });
+
+        function nextScreen(n) {
+            document.querySelectorAll('.screen').forEach(s => s.style.display = 'none');
+            document.getElementById('screen' + n).style.display = 'block';
+            
+            // Jalankan game sesuai halaman
+            if (n === 1) startGame1();
+            if (n === 2) initTicTacToe();
+        }
+
+        function kabur() {
+            const btn = document.getElementById('btn-ndak');
+            // Menghitung posisi acak
+            const x = Math.random() * 150 - 75; // Geser kiri/kanan maksimal 75px
+            const y = Math.random() * 150 - 75; // Geser atas/bawah maksimal 75px
+            btn.style.transform = `translate(${x}px, ${y}px)`;
+            btn.style.transition = "0.2s ease-out";
+        }
+
+        // -----------------------------------------
+        // GAME 1: TANGKAP WORTEL (CANVAS)
+        // -----------------------------------------
+        let canvas, ctx, rabbit, carrot, score = 0, game1Loop;
+
+        function startGame1() {
+            canvas = document.getElementById('game1');
+            ctx = canvas.getContext('2d');
+            score = 0;
+            document.getElementById('score1').innerText = score;
+
+            // Ukuran karakter
+            rabbit = { x: 120, y: 300, size: 40 };
+            carrot = { x: Math.random() * 260, y: -30, size: 30, speed: 3 };
+
+            // Kontrol Geser Kelinci (Touch untuk HP, Mouse untuk PC)
+            const moveRabbit = (e) => {
+                e.preventDefault();
+                let clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                let rect = canvas.getBoundingClientRect();
+                let newX = clientX - rect.left - (rabbit.size / 2);
+                
+                // Batas tembok
+                if (newX < 0) newX = 0;
+                if (newX > canvas.width - rabbit.size) newX = canvas.width - rabbit.size;
+                rabbit.x = newX;
+            };
+            canvas.addEventListener('touchmove', moveRabbit, { passive: false });
+            canvas.addEventListener('mousemove', moveRabbit);
+
+            // Mulai animasi game
+            game1Loop = setInterval(updateGame1, 1000 / 60);
+        }
+
+        function updateGame1() {
+            // Hapus layar
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Gambar Wortel turun
+            carrot.y += carrot.speed;
+            ctx.font = "30px Arial";
+            ctx.fillText("🥕", carrot.x, carrot.y + 25);
+
+            // Gambar Kelinci
+            ctx.fillText("🐰", rabbit.x, rabbit.y + 35);
+
+            // Deteksi tabrakan (Kelinci makan wortel)
+            if (carrot.y + carrot.size > rabbit.y && carrot.y < rabbit.y + rabbit.size &&
+                carrot.x + carrot.size > rabbit.x && carrot.x < rabbit.x + rabbit.size) {
+                
+                score++;
+                document.getElementById('score1').innerText = score;
+                resetCarrot();
+
+                // Cek menang
+                if (score >= 10) {
+                    clearInterval(game1Loop); // Hentikan game
+                    alert("Yey! Kelinci kenyang. Lanjut ke level 2!");
+                    nextScreen(2);
+                }
+            }
+
+            // Wortel jatuh ke bawah (terlewat)
+            if (carrot.y > canvas.height) {
+                resetCarrot();
+            }
+        }
+
+        function resetCarrot() {
+            carrot.y = -40;
+            carrot.x = Math.random() * (canvas.width - carrot.size);
+            carrot.speed = 3 + (score * 0.4); // Makin lama makin cepat
+        }
+
+        // -----------------------------------------
+        // GAME 2: TIC TAC TOE
+        // -----------------------------------------
+        let board = ["", "", "", "", "", "", "", "", ""];
+        let human = "X", ai = "O";
+        let isGameOver = false;
+
+        function initTicTacToe() {
+            board = ["", "", "", "", "", "", "", "", ""];
+            isGameOver = false;
+            document.getElementById('ttt-msg').innerText = "";
+            renderBoard();
+        }
+
+        function renderBoard() {
+            const container = document.getElementById('tictactoe');
+            container.innerHTML = ""; // Bersihkan
+            
+            board.forEach((cell, i) => {
+                const div = document.createElement('div');
+                div.className = "cell";
+                div.innerText = cell;
+                div.onclick = () => playerMove(i);
+                container.appendChild(div);
+            });
+        }
+
+        function playerMove(i) {
+            if (board[i] !== "" || isGameOver) return; // Kalau sudah diisi tidak bisa diklik
+            
+            // Giliran Manusia
+            board[i] = human;
+            renderBoard();
+            
+            if (checkWin(board, human)) { 
+                endTTT("yyey, bebee menang! ❤"); 
+                setTimeout(() => nextScreen(3), 1500); // Lanjut ending
+                return; 
+            }
+            if (!board.includes("")) { 
+                endTTT("Seri! Ulang ya.."); 
+                setTimeout(initTicTacToe, 1500); 
+                return; 
+            }
+            
+            // Giliran Komputer (AI)
+            setTimeout(aiMove, 400);
+        }
+
+        function aiMove() {
+            if (isGameOver) return;
+            // Cari kotak kosong
+            let emptySpaces = board.map((c, i) => c === "" ? i : null).filter(i => i !== null);
+            if (emptySpaces.length === 0) return;
+            
+            // Pilih acak
+            let choice = emptySpaces[Math.floor(Math.random() * emptySpaces.length)];
+            board[choice] = ai;
+            renderBoard();
+
+            if (checkWin(board, ai)) { 
+                endTTT("Yah, komputer menang. Ulang!"); 
+                setTimeout(initTicTacToe, 1500); 
+            }
+        }
+
+        function checkWin(b, player) {
+            const winPatterns = [
+                [0, 1, 2], [3, 4, 5], [6, 7, 8], // Baris
+                [0, 3, 6], [1, 4, 7], [2, 5, 8], // Kolom
+                [0, 4, 8], [2, 4, 6]             // Diagonal
+            ];
+            return winPatterns.some(pattern => 
+                b[pattern[0]] === player && b[pattern[1]] === player && b[pattern[2]] === player
+            );
+        }
+
+        function endTTT(msg) {
+            isGameOver = true;
+            document.getElementById('ttt-msg').innerText = msg;
+        }
+    </script>
+</body>
+</html>
